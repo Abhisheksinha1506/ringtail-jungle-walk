@@ -1,0 +1,7 @@
+educational
+exploration
+jungle
+kids
+browser-game
+html5-canvas
+javascript
