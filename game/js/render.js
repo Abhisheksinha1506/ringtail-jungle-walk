@@ -1,133 +1,84 @@
 'use strict';
+// Ringtail Jungle Walk — canvas renderer: a lush forest floor seen from above.
 const RENDER = (() => {
-  const VW = 900, VH = 620;
-  function draw(ctx, s) {
-    ctx.fillStyle = '#0d2818'; ctx.fillRect(0, 0, VW, VH);
-    if (s.phase === 'title') return drawTitle(ctx, s);
-    if (s.phase === 'win' || s.phase === 'zoneclear') return drawEnd(ctx, s);
-    const p = s.p;
-    const camX = Math.max(0, Math.min(DATA.world.w - VW, p.x - VW / 2));
-    const camY = Math.max(0, Math.min(DATA.world.h - VH, p.y - VH / 2));
-    ctx.save(); ctx.translate(-camX, -camY);
-    // jungle floor texture
-    ctx.fillStyle = DATA.zones[s.zone].color;
-    ctx.globalAlpha = 0.25; ctx.fillRect(camX, camY, VW, VH); ctx.globalAlpha = 1;
-    // trees (deterministic pseudo-random)
-    for (let i = 0; i < 60; i++) {
-      const tx = (i * 197) % DATA.world.w, ty = (i * 331) % DATA.world.h;
-      if (tx < camX - 60 || tx > camX + VW + 60 || ty < camY - 60 || ty > camY + VH + 60) continue;
-      ctx.fillStyle = '#2e7d32'; ctx.beginPath(); ctx.arc(tx, ty, 26 + (i % 4) * 6, 0, 7); ctx.fill();
-      ctx.fillStyle = '#1b5e20'; ctx.beginPath(); ctx.arc(tx + 8, ty + 6, 18, 0, 7); ctx.fill();
-      ctx.fillStyle = '#5d4037'; ctx.fillRect(tx - 4, ty + 18, 8, 14);
-    }
-    // hazards: thorn circles
-    for (const h of s.hazards) {
-      if (h.x < camX - h.r || h.x > camX + VW + h.r || h.y < camY - h.r || h.y > camY + VH + h.r) continue;
-      ctx.fillStyle = 'rgba(239,83,80,0.25)'; ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, 7); ctx.fill();
-      ctx.strokeStyle = '#ef5350'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
-      ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = '#ef5350'; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center';
-      ctx.fillText('!', h.x, h.y + 6);
-    }
-    // items
-    for (const it of s.items) {
-      if (it.got) continue;
-      const bob = Math.sin(s.time * 3 + it.bob) * 4;
-      const k = DATA.kinds[it.kind];
-      ctx.fillStyle = k.color;
-      ctx.beginPath(); ctx.arc(it.x, it.y + bob, 11, 0, 7); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(k.name[0], it.x, it.y + bob + 1);
-      ctx.textBaseline = 'alphabetic';
-    }
-    // portal
-    if (s.portal.active) {
-      const pu = 1 + Math.sin(s.time * 4) * 0.12;
-      ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.arc(s.portal.x, s.portal.y, 30 * pu, 0, 7); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,213,79,0.2)'; ctx.beginPath(); ctx.arc(s.portal.x, s.portal.y, 24 * pu, 0, 7); ctx.fill();
-      ctx.fillStyle = '#ffd54f'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center';
-      ctx.fillText('SALIDA', s.portal.x, s.portal.y - 42);
-    } else {
-      ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.beginPath(); ctx.arc(s.portal.x, s.portal.y, 20, 0, 7); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(s.portal.x, s.portal.y, 20, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-    }
-    // player: coati (ringed tail!)
-    ctx.fillStyle = '#a1887f'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 14, 11, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#8d6e63'; ctx.beginPath(); ctx.arc(p.x + 11, p.y - 4, 8, 0, 7); ctx.fill();
-    // snout + eye
-    ctx.fillStyle = '#5d4037'; ctx.beginPath(); ctx.arc(p.x + 17, p.y - 3, 4, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x + 12, p.y - 7, 2.4, 0, 7); ctx.fill();
-    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(p.x + 12.6, p.y - 7, 1.2, 0, 7); ctx.fill();
-    // ringed tail
-    ctx.strokeStyle = '#a1887f'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    const tw = Math.sin(s.time * 6) * 8;
-    ctx.beginPath(); ctx.moveTo(p.x - 12, p.y); ctx.quadraticCurveTo(p.x - 26, p.y + tw * 0.4, p.x - 30, p.y + tw); ctx.stroke();
-    ctx.strokeStyle = '#5d4037'; ctx.lineWidth = 2;
-    for (let i = 1; i <= 3; i++) {
-      const tt = i / 4;
-      const rx = p.x - 12 - 18 * tt, ry = p.y + tw * tt * tt;
-      ctx.beginPath(); ctx.arc(rx, ry, 3.4, 0, 7); ctx.stroke();
-    }
-    // particles
-    for (const pt of s.parts) { ctx.globalAlpha = Math.min(1, pt.t * 2); ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
-    ctx.restore();
-    // HUD
-    ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0, 0, VW, 46);
-    ctx.font = 'bold 14px monospace'; ctx.textAlign = 'left';
-    ctx.fillStyle = '#fff'; ctx.fillText(`${DATA.zones[s.zone].name}`, 12, 20);
-    ctx.fillStyle = '#90caf9'; ctx.font = '11px monospace'; ctx.fillText(DATA.zones[s.zone].sub, 12, 36);
-    ctx.fillStyle = '#ffd54f'; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'right';
-    ctx.fillText(`PUNTOS ${s.score}`, VW - 12, 20);
-    ctx.fillStyle = '#81c784'; ctx.textAlign = 'left'; ctx.font = 'bold 14px monospace';
-    ctx.fillText(`${s.collected}/${DATA.zones[s.zone].need}`, 300, 20);
-    if (s.msgT > 0) { ctx.fillStyle = '#fff'; ctx.font = 'bold 15px monospace'; ctx.textAlign = 'center'; ctx.fillText(s.msg, VW / 2, VH - 14); }
-    // fact card
-    if (s.fact) {
-      ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fillRect(VW / 2 - 280, VH - 120, 560, 96);
-      ctx.strokeStyle = s.fact.color; ctx.lineWidth = 3; ctx.strokeRect(VW / 2 - 280, VH - 120, 560, 96);
-      ctx.fillStyle = '#1b5e20'; ctx.font = 'bold 15px monospace'; ctx.textAlign = 'center';
-      ctx.fillText(`¡${s.fact.name.toUpperCase()}!`, VW / 2, VH - 98);
-      ctx.fillStyle = '#333'; ctx.font = '12px monospace';
-      wrap(ctx, s.fact.fact, VW / 2, VH - 78, 520, 16);
-    }
-    if (s.phase === 'zoneclear') { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, VW, VH); ctx.fillStyle = '#ffd54f'; ctx.font = 'bold 30px monospace'; ctx.textAlign = 'center'; ctx.fillText('¡ZONA COMPLETA!', VW / 2, VH / 2); }
+  const VW = 900, VH = 620, TAU = FX.TAU, W = DATA.world.w, H = DATA.world.h, PAD = 240; // PAD: forest drawn outside the walkable world
+  const FONT = "'Arial Rounded MT Bold','Trebuchet MS',sans-serif", INK = '#1e1a1c';
+  const ZONES = [
+    { floor: ['#8ccc54', '#5aa844'], path: '#e0c684', leaf: ['#4cb85a', '#1f7a4a'], dark: '#12543c', water: '#3ab4d8', mote: '#fff6a8', shade: 0.1 },
+    { floor: ['#b8a04c', '#7c6c34'], path: '#e2b468', leaf: ['#9cae3a', '#4e6a2a'], dark: '#34401e', water: '#5a8a74', mote: '#ffd07a', shade: 0.2 },
+    { floor: ['#2f9a8a', '#1b5c6c'], path: '#7cc4b0', leaf: ['#2fae9a', '#14565e'], dark: '#0c3440', water: '#4a6ae0', mote: '#8affe0', shade: 0.4 },
+  ];
+  let prev = null, face = 1;
+
+  // ---------- plants ----------
+  function frond(g, x, y, a, len, w, color) { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(len * 0.45, -w, len, 0); g.quadraticCurveTo(len * 0.45, w, 0, 0); FX.ink(g, color, 2, INK); g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(4, 0); g.lineTo(len * 0.85, 0); g.stroke(); g.restore(); }
+  function fern(g, x, y, k, L, q) { for (let i = 0; i < 7; i++) frond(g, x, y, Math.PI + (i + 0.5) * Math.PI / 7, (26 + (i % 2) * 8) * k, 7 * k, i % 2 ? L.leaf[0] : L.leaf[1]); if (q > 0.6) { for (let i = 0; i < 5; i++) { FX.disc(g, x + Math.cos(i * TAU / 5) * 6 * k, y - 6 * k + Math.sin(i * TAU / 5) * 5 * k, 4.5 * k); FX.ink(g, q > 0.8 ? '#ff6a8a' : '#b88aff', 1.4, INK); } FX.disc(g, x, y - 6 * k, 3.4 * k); g.fillStyle = '#ffe27a'; g.fill(); } }
+  function tree(g, L, i) { // painted on a 240 x 260 tile, trunk base at 120, 225
+    const x = 120, y = 225, r = 44 + (i % 4) * 8; FX.shadow(g, x, y, r * 0.9, 14, 0.35); for (const d of [-1, 1]) { g.beginPath(); g.moveTo(x + d * 6, y - 20); g.quadraticCurveTo(x + d * 10, y, x + d * 25, y + 4); g.lineTo(x, y + 2); g.closePath(); FX.ink(g, '#7a5238', 2.4, INK); } FX.box(g, x - 10, y - 74, 20, 76, 5); FX.ink(g, FX.fade(g, x - 10, 0, x + 10, 0, ['#a8764a', '#6a4430']), 2.6, INK); g.strokeStyle = '#4aa84a'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 10, y - 14); g.quadraticCurveTo(x + 4, y - 24, x + 10, y - 42); g.stroke();
+    if (i % 3 === 1) { for (const a of [2.7, 0.44, 3.4, -0.26, 4, -0.86, 4.71]) frond(g, x, y - 88, a, r * 1.45, 15, Math.sin(a) < -0.5 ? L.leaf[0] : L.leaf[1]); for (const d of [-8, 6]) { FX.disc(g, x + d, y - 80, 8); FX.ink(g, '#a8643a', 2.2, INK); } return; }
+    const blobs = [[-r * 0.62, -84, 0.62], [r * 0.62, -86, 0.62], [0, -78, 0.72], [-r * 0.34, -r * 0.6 - 92, 0.6], [r * 0.36, -r * 0.62 - 92, 0.6], [0, -r - 92, 0.6]]; g.beginPath(); for (const [a, b, q] of blobs) { g.moveTo(x + a + r * q, y + b); g.arc(x + a, y + b, r * q, 0, TAU); } g.strokeStyle = INK; g.lineWidth = 5; g.stroke(); g.fillStyle = L.leaf[1]; g.fill(); for (const [a, b, q] of blobs.slice(3).concat([blobs[0], blobs[1]])) { g.fillStyle = L.leaf[0]; FX.disc(g, x + a - 4, y + b - 6, r * q * 0.74); g.fill(); g.fillStyle = 'rgba(255,255,255,.2)'; FX.disc(g, x + a - 9, y + b - 14, r * q * 0.3, r * q * 0.2); g.fill(); }
+    if (i % 3 === 0) for (let n = 0; n < 5; n++) { FX.disc(g, x - r * 0.6 + FX.rnd(n + i) * r * 1.3, y - 80 - FX.rnd(n * 3 + i) * r, 5); FX.ink(g, i % 2 ? '#ff9a3a' : '#ff6a8a', 1.7, INK); }
   }
-  function wrap(ctx, text, cx, y, maxW, lh) {
-    const words = text.split(' '); let line = '', yy = y;
-    for (const w of words) {
-      const test = line ? line + ' ' + w : w;
-      if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, cx, yy); line = w; yy += lh; }
-      else line = test;
-    }
-    if (line) ctx.fillText(line, cx, yy);
+  function floor(g, w, h, L, z) { // whole zone including the forest border
+    g.fillStyle = L.floor[0]; g.fillRect(0, 0, w, h); for (let i = 0; i < 420; i++) { g.globalAlpha = 0.16 + FX.rnd(i) * 0.2; g.fillStyle = i % 3 ? L.floor[1] : '#fff8b0'; FX.disc(g, FX.rnd(i + 5) * w, FX.rnd(i + 90) * h, 26 + FX.rnd(i + 2) * 70, 16 + FX.rnd(i + 3) * 40); g.fill(); } g.globalAlpha = 1; g.translate(PAD, PAD);
+    const way = c => { g.beginPath(); g.moveTo(120, H - 120); g.bezierCurveTo(500, H - 60, 420, 620, 880, 660); g.bezierCurveTo(1300, 700, 1200, 260, W - 140, 140); g.strokeStyle = c[0]; g.lineWidth = c[1]; g.stroke(); }; way(['rgba(60,40,20,.22)', 92]); way([L.path, 80]); way(['rgba(255,255,255,.16)', 54]); for (let i = 0; i < 70; i++) { g.fillStyle = 'rgba(90,60,30,.2)'; const t = FX.rnd(i); FX.disc(g, 120 + t * (W - 260), H - 120 - t * (H - 260) + (FX.rnd(i + 8) - 0.5) * 60, 5, 3); g.fill(); }
+    const river = (c, q) => { g.beginPath(); g.moveTo(-PAD, 150); g.bezierCurveTo(360, 60, 420, 380, 760, 270); g.bezierCurveTo(1000, 190, 960, -60, 1120, -PAD); g.strokeStyle = c; g.lineWidth = q; g.stroke(); }; river('rgba(50,40,20,.35)', 128); river('#d8c08a', 116); river(L.water, 98); river('rgba(255,255,255,.18)', 62); river(L.water, 48); for (let i = 0; i < 18; i++) { const x = 20 + i * 48, y = 158 + Math.sin(i * 0.48) * 60; g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 10, y - 5, x + 22, y); g.stroke(); }
+    for (const [x, y, k] of [[300, 190, 1], [470, 290, 1.2], [690, 285, 0.9]]) { FX.disc(g, x, y, 20 * k, 13 * k); FX.ink(g, '#5cc86a', 2, INK); FX.poly(g, [x, y, x + 22 * k, y - 6, x + 22 * k, y + 5]); g.fillStyle = L.water; g.fill(); FX.disc(g, x - 4, y - 3, 5); FX.ink(g, '#ffb0d0', 1.6, INK); }
+    for (let i = 0; i < 260; i++) { const x = FX.rnd(i * 3) * W, y = FX.rnd(i * 5 + 1) * H; g.strokeStyle = L.floor[1]; g.lineWidth = 3; for (const d of [-5, 0, 5]) { g.beginPath(); g.moveTo(x + d * 0.5, y); g.quadraticCurveTo(x + d * 0.6, y - 7, x + d * 1.4, y - 11); g.stroke(); } } for (let i = 0; i < 46; i++) fern(g, FX.rnd(i * 7 + z) * W, FX.rnd(i * 11 + z) * H, 0.6 + FX.rnd(i) * 0.5, L, FX.rnd(i + 70));
+    if (z === 1) for (const [x, y] of [[420, 780], [1300, 880], [1450, 420], [760, 130]]) { for (let i = 0; i < 4; i++) { FX.disc(g, x + (i - 1.5) * 13, y - 10 + Math.abs(i - 1.5) * 5, 5, 6); g.fillStyle = 'rgba(60,36,20,.45)'; g.fill(); } FX.disc(g, x, y + 8, 14, 11); g.fill(); } if (z === 2) for (let i = 0; i < 40; i++) { const x = FX.rnd(i + 11) * W, y = FX.rnd(i + 31) * H, c = i % 2 ? '#7affd8' : '#d88aff'; FX.glow(g, x, y - 8, 30, c, 0.7); g.fillStyle = '#e8fff4'; g.fillRect(x - 2, y - 8, 4, 9); g.beginPath(); g.arc(x, y - 7, 8, Math.PI, 0); g.closePath(); FX.ink(g, c, 1.8, INK); }
+    for (let i = 0; i < 150; i++) { const s = i % 4, q = FX.rnd(i * 3 + 2), out = 20 + FX.rnd(i + 6) * 190, x = s === 0 ? -out : s === 1 ? W + out : q * (W + 400) - 200, y = s === 2 ? -out : s === 3 ? H + out : q * (H + 400) - 200; g.fillStyle = INK; FX.disc(g, x, y, 63, 55); g.fill(); g.fillStyle = i % 3 ? L.dark : L.leaf[1]; FX.disc(g, x, y, 60, 52); g.fill(); g.fillStyle = 'rgba(255,255,255,.08)'; FX.disc(g, x - 12, y - 14, 30, 20); g.fill(); }
   }
-  function drawTitle(ctx, s) {
-    ctx.fillStyle = '#0d2818'; ctx.fillRect(0, 0, VW, VH);
-    // simple jungle bg
-    ctx.fillStyle = '#1b5e20';
-    for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.arc((i * 173) % VW, 60 + (i * 97) % 200, 30 + i % 3 * 10, 0, 7); ctx.fill(); }
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffcc80'; ctx.font = 'bold 46px monospace';
-    ctx.fillText('RINGTAIL', VW / 2, VH / 2 - 80);
-    ctx.fillStyle = '#a5d6a7'; ctx.font = 'bold 20px monospace';
-    ctx.fillText('JUNGLE WALK', VW / 2, VH / 2 - 50);
-    ctx.fillStyle = '#ccc'; ctx.font = '14px monospace';
-    ctx.fillText('Un paseo por la selva', VW / 2, VH / 2 - 16);
-    ctx.fillText('ARROWS/WASD move · collect items · avoid thorns!', VW / 2, VH / 2 + 14);
-    ctx.fillText('each pickup teaches a fun animal fact', VW / 2, VH / 2 + 36);
-    ctx.fillStyle = '#ffd54f'; ctx.font = 'bold 18px monospace';
-    ctx.fillText('— PRESS ENTER —', VW / 2, VH / 2 + 90);
+
+  // ---------- creatures and finds, centred on the origin ----------
+  const eye = (ctx, x, y, r) => { FX.disc(ctx, x, y, r, r * 1.2); ctx.fillStyle = INK; ctx.fill(); FX.disc(ctx, x + r * 0.3, y - r * 0.5, r * 0.4); ctx.fillStyle = '#fff'; ctx.fill(); };
+  function fruit(ctx, n) { if (n === 1) { ctx.save(); ctx.rotate(-0.5); FX.disc(ctx, 0, 0, 11, 17); FX.ink(ctx, '#f0a83a', 2.2, INK); FX.disc(ctx, 0, 0, 7.5, 13); ctx.fillStyle = '#ff7a4a'; ctx.fill(); FX.disc(ctx, 0, 1, 3.4, 8); ctx.fillStyle = INK; ctx.fill(); ctx.restore(); } else if (n === 2) { for (const a of [-0.5, 0, 0.5]) { ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0, -15); ctx.quadraticCurveTo(15, 0, 3, 16); ctx.quadraticCurveTo(5, 0, 0, -15); FX.ink(ctx, '#ffdc3a', 2.2, INK); ctx.restore(); } FX.box(ctx, -3, -19, 6, 7, 2); FX.ink(ctx, '#7a5a30', 1.8, INK); } else { ctx.beginPath(); ctx.moveTo(1, -13); ctx.bezierCurveTo(17, -13, 17, 8, 4, 14); ctx.bezierCurveTo(-9, 18, -18, 5, -13, -5); ctx.bezierCurveTo(-10, -11, -6, -13, 1, -13); FX.ink(ctx, FX.fade(ctx, -12, -10, 10, 14, ['#ffd83a', '#ff7a3a', '#e83a4a']), 2.2, INK); frond(ctx, 1, -13, -0.5, 19, 6, '#5cc04a'); FX.disc(ctx, -5, -4, 2.4, 4); ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fill(); } }
+  function toucan(ctx, t) { FX.poly(ctx, [-12, 5, -23, 15, -13, 15]); FX.ink(ctx, INK, 2, INK); FX.disc(ctx, -4, 3, 13, 12); FX.ink(ctx, '#2c2c44', 2, INK); ctx.save(); ctx.translate(-6, 2); ctx.rotate(Math.sin(t * 6) * 0.2); FX.disc(ctx, -3, 2, 9, 6); FX.ink(ctx, '#3c4c8c', 1.8, INK); ctx.restore(); FX.disc(ctx, 4, -7, 9.5); FX.ink(ctx, '#2c2c44', 2, INK); FX.disc(ctx, 5, -3, 6.4, 7); ctx.fillStyle = '#fff2b0'; ctx.fill(); ctx.beginPath(); ctx.moveTo(10, -13); ctx.quadraticCurveTo(30, -18, 31, 0); ctx.quadraticCurveTo(22, -5, 10, -3); ctx.closePath(); FX.ink(ctx, FX.fade(ctx, 10, 0, 31, 0, ['#ffc02a', '#ff7a2a', '#d8302a']), 2, INK); FX.disc(ctx, 5, -9, 4); ctx.fillStyle = '#5ad0ff'; ctx.fill(); eye(ctx, 5, -9, 2); }
+  function mammal(ctx, n) { const c = [['#f0a83a', '#ffe6b0'], ['#9a6a48', '#f0cfa0'], ['#b8a48c', '#efe4cc']][n]; if (n === 1) for (const d of [-1, 1]) { FX.disc(ctx, d * 15, -1, 6); FX.ink(ctx, c[1], 2, INK); } else for (const d of [-1, 1]) { FX.disc(ctx, d * 10, -12, 5.5); FX.ink(ctx, c[0], 2, INK); } FX.disc(ctx, 0, 0, 16, 15); FX.ink(ctx, c[0], 2.2, INK); if (n === 0) { ctx.fillStyle = '#7a3a1e'; for (const [x, y] of [[-8, -9], [0, -11], [8, -9], [-12, 0], [12, 0], [-10, 7], [10, 7]]) { FX.disc(ctx, x, y, 2.5, 2); ctx.fill(); } FX.disc(ctx, 0, 6, 8, 6); ctx.fillStyle = c[1]; ctx.fill(); } else { FX.disc(ctx, 0, 3, 11.5, 9.5); ctx.fillStyle = c[1]; ctx.fill(); if (n === 2) { ctx.strokeStyle = '#7a5a48'; ctx.lineWidth = 5; for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 4, -2); ctx.lineTo(d * 12, 2); ctx.stroke(); } } } for (const d of [-5.5, 5.5]) eye(ctx, d, -1, 2.4); FX.disc(ctx, 0, 4, 2.8, 2); ctx.fillStyle = INK; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 5.6, 3.6, 0.3, 2.84); ctx.stroke(); }
+  function butterfly(ctx, t) { const f = 0.35 + Math.abs(Math.sin(t * 8)) * 0.65; for (const d of [-1, 1]) { ctx.save(); ctx.scale(d * f, 1); ctx.beginPath(); ctx.moveTo(1, 0); ctx.bezierCurveTo(6, -20, 24, -17, 20, -3); ctx.quadraticCurveTo(14, 3, 1, 1); FX.ink(ctx, '#ff9a2a', 2.6, INK); ctx.beginPath(); ctx.moveTo(1, 1); ctx.bezierCurveTo(14, 2, 16, 14, 8, 14); ctx.quadraticCurveTo(3, 10, 1, 1); FX.ink(ctx, '#ffd04a', 2.4, INK); ctx.fillStyle = '#fff'; for (const [x, y] of [[16, -10], [18, -6], [11, -12]]) { FX.disc(ctx, x, y, 1.6); ctx.fill(); } ctx.restore(); } FX.box(ctx, -2, -8, 4, 19, 2); FX.ink(ctx, '#4a2c34', 1.4, INK); }
+  const HALO = { fruit: '#ffb04a', bird: '#6ad8ff', mammal: '#e09aff', bug: '#fff08a' };
+  function find(ctx, kind, n, t) { if (kind === 'fruit') fruit(ctx, n); else if (kind === 'bird') toucan(ctx, t); else if (kind === 'mammal') mammal(ctx, n); else butterfly(ctx, t); }
+  /** Tito the coati. Feet on the origin, facing right. */
+  function coati(ctx, t, moving) {
+    const s = moving ? Math.sin(t * 15) : 0, bob = moving ? Math.abs(Math.cos(t * 15)) * 2 : Math.sin(t * 2.5) * 0.7; FX.shadow(ctx, 0, 0, 27, 7, 0.4); const w = Math.sin(t * (moving ? 7 : 2.4)) * 7;
+    const seg = []; for (let i = 0; i <= 9; i++) { const q = i / 9; seg.push([-17 - Math.sin(q * 2.2) * 24, -18 - bob - q * q * 42 + w * q * 0.4, 6.4 - q * 1.6]); } ctx.lineCap = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 16; ctx.beginPath(); seg.forEach(([x, y]) => ctx.lineTo(x + w * 0.2, y)); ctx.stroke(); for (let i = 0; i < 9; i++) { ctx.strokeStyle = i % 2 ? '#f2c894' : '#7a4630'; ctx.lineWidth = 11 - i * 0.3; ctx.lineCap = i === 8 ? 'round' : 'butt'; ctx.beginPath(); ctx.moveTo(seg[i][0] + w * 0.2, seg[i][1]); ctx.lineTo(seg[i + 1][0] + w * 0.2, seg[i + 1][1]); ctx.stroke(); } ctx.lineCap = 'round';
+    for (const [x, p, back] of [[-11, 1, 1], [11, -1, 1], [-15, -1, 0], [7, 1, 0]]) { ctx.save(); ctx.translate(x, -12 - bob * 0.5); ctx.rotate(-s * p * 0.6); FX.box(ctx, -4.5, -3, 9, 15 + bob * 0.5, 4); FX.ink(ctx, back ? '#7a4630' : '#a8663e', 2.1, INK); ctx.restore(); }
+    ctx.translate(0, -bob); ctx.beginPath(); ctx.moveTo(-20, -14); ctx.bezierCurveTo(-24, -34, 4, -36, 16, -28); ctx.bezierCurveTo(22, -20, 18, -8, 8, -8); ctx.quadraticCurveTo(-10, -6, -20, -14); FX.ink(ctx, FX.fade(ctx, 0, -34, 0, -8, ['#d88a50', '#9a5834']), 2.4, INK); FX.disc(ctx, 3, -11, 11, 4); ctx.fillStyle = '#f2c894'; ctx.fill(); FX.poly(ctx, [7, -29, 21, -22, 15, -11, 5, -17]); FX.ink(ctx, '#3ac0a8', 2.2, INK);
+    for (const d of [0, 10]) { FX.disc(ctx, 13 + d, -45, 4.6); FX.ink(ctx, '#9a5834', 2, INK); FX.disc(ctx, 13 + d, -45, 2.2); ctx.fillStyle = '#f2c894'; ctx.fill(); } ctx.beginPath(); ctx.moveTo(8, -32); ctx.bezierCurveTo(7, -46, 25, -49, 29, -37); ctx.quadraticCurveTo(38, -33, 45, -35); ctx.quadraticCurveTo(49, -29, 42, -26); ctx.quadraticCurveTo(26, -17, 14, -22); ctx.quadraticCurveTo(8, -26, 8, -32); FX.ink(ctx, FX.fade(ctx, 0, -46, 0, -20, ['#d88a50', '#a8663e']), 2.4, INK);
+    ctx.beginPath(); ctx.moveTo(21, -41); ctx.quadraticCurveTo(30, -36, 41, -33); ctx.quadraticCurveTo(36, -23, 24, -23); ctx.quadraticCurveTo(26, -32, 21, -41); ctx.fillStyle = '#fff0d4'; ctx.fill(); FX.disc(ctx, 22, -34, 5.4, 5); ctx.fillStyle = '#5c3226'; ctx.fill(); FX.disc(ctx, 22.6, -34.6, 3.1, 3.6); ctx.fillStyle = '#fff'; ctx.fill(); FX.disc(ctx, 23.4, -34.4, 1.9, 2.5); ctx.fillStyle = INK; ctx.fill(); FX.disc(ctx, 45, -32.5, 3.6, 3); FX.ink(ctx, INK, 1, INK); ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(40, -27); ctx.quadraticCurveTo(34, -23, 30, -26); ctx.stroke();
   }
-  function drawEnd(ctx, s) {
-    ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.fillRect(0, 0, VW, VH);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffd54f'; ctx.font = 'bold 40px monospace';
-    ctx.fillText('¡FELICIDADES!', VW / 2, VH / 2 - 30);
-    ctx.fillStyle = '#fff'; ctx.font = '18px monospace';
-    ctx.fillText(`SCORE ${s.score} — ¡Tito exploró toda la selva!`, VW / 2, VH / 2 + 10);
-    ctx.fillText('ENTER — title', VW / 2, VH / 2 + 50);
+  function thorns(g, r) { // painted once per patch, centred
+    g.fillStyle = 'rgba(40,20,30,.3)'; FX.disc(g, 0, 4, r, r * 0.92); g.fill(); for (let i = 0; i < 13; i++) { const a = i * 2.4, q = r * Math.sqrt((i + 0.5) / 13) * 0.9, x = Math.cos(a) * q, y = Math.sin(a) * q * 0.9, b = a + 1.2; for (const [c, w] of [[INK, 8], [i % 2 ? '#8a3a5c' : '#a84a5a', 4.4]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x - Math.cos(b) * r * 0.4, y - Math.sin(b) * r * 0.34); g.quadraticCurveTo(x, y - r * 0.3, x + Math.cos(b) * r * 0.4, y + Math.sin(b) * r * 0.34); g.stroke(); } FX.poly(g, [x - 4, y - r * 0.1, x, y - r * 0.1 - 13, x + 4, y - r * 0.1]); FX.ink(g, '#ffd0c0', 1.7, INK); } for (let i = 0; i < 4; i++) { const a = i * 1.7 + r; FX.disc(g, Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.45, 6); FX.ink(g, '#ff4a6a', 2, INK); FX.disc(g, Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.45, 2.4); g.fillStyle = '#ffd0da'; g.fill(); }
   }
+  function portal(ctx, t, on, label) { if (on) FX.glow(ctx, 0, -32, 110 + Math.sin(t * 4) * 8, '#ffe27a', 0.95); FX.shadow(ctx, 0, 16, 48, 12); ctx.beginPath(); ctx.ellipse(0, -30, 29, 42, 0, 0, TAU); ctx.fillStyle = on ? FX.fade(ctx, 0, -70, 0, 12, ['#fffbe0', '#ffd24a', '#ff9a4a']) : 'rgba(20,40,40,.55)'; ctx.fill(); if (on) { ctx.save(); ctx.clip(); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 4; for (let i = 0; i < 3; i++) { ctx.beginPath(); for (let k = 0; k < 16; k++) { const a = t * 3 + i * 2.1 + k * 0.3; ctx.lineTo(Math.cos(a) * k * 2, -30 + Math.sin(a) * k * 2.7); } ctx.stroke(); } ctx.restore(); } for (let i = 0; i < 13; i++) { const a = Math.PI * 0.78 + i / 12 * Math.PI * 1.44, x = Math.cos(a) * 36, y = -30 + Math.sin(a) * 49; ctx.save(); ctx.translate(x, y); ctx.rotate(a); FX.box(ctx, -10, -10, 20, 20, 6); FX.ink(ctx, i % 2 ? '#b8ac94' : '#988c7c', 2.4, INK); ctx.restore(); if (i % 3 === 0) frond(ctx, x, y, a + 0.6, 22, 6, '#5cc04a'); } if (on) say(ctx, label, 0, -104 + Math.sin(t * 4) * 3, { size: 22, color: '#ffe27a' }); }
+
+  // ---------- play view ----------
+  const say = (ctx, str, x, y, o) => FX.text(ctx, str, x, y, Object.assign({ font: FONT, line: INK, width: 5 }, o));
+  function react(s) { if (!prev || prev.items !== s.items) { prev = { items: s.items, got: new Set(), open: false }; FX.clear(); face = 1; } for (const q of s.items) if (q.got && !prev.got.has(q)) { prev.got.add(q); FX.burst(14, 170, { kind: 'spark', x: q.x, y: q.y, life: 0.55, size: 4, color: HALO[q.kind] }); FX.emit({ kind: 'ring', x: q.x, y: q.y, life: 0.4, size: 14, grow: 120, color: '#fff' }); FX.emit({ kind: 'text', str: '+' + DATA.kinds[q.kind].score, x: q.x, y: q.y - 30, vx: 0, vy: -50, life: 1, size: 24, color: '#ffe27a' }); } if (s.portal.active && !prev.open) { prev.open = true; FX.burst(30, 260, { kind: 'spark', x: s.portal.x, y: s.portal.y, life: 0.8, size: 5, color: '#ffe27a' }); } }
+  function play(ctx, v, s) {
+    react(s); const L = ZONES[s.zone], p = s.p, t = v.t, fit = (a, lo, hi) => lo > hi ? (lo + hi) / 2 : FX.clamp(a, lo, hi), cx = fit(p.x - VW / 2, -v.x - 80, W + 80 - v.w - v.x), cy = fit(p.y - VH / 2, -v.y - 80, H + 80 - v.h - v.y); ctx.fillStyle = L.dark; ctx.fillRect(v.x, v.y, v.w, v.h); ctx.save(); ctx.translate(-cx, -cy); ctx.drawImage(FX.layer('floor' + s.zone, W + PAD * 2, H + PAD * 2, (g, w, h) => floor(g, w, h, L, s.zone), Math.min(v.k, 1.4)), -PAD, -PAD, W + PAD * 2, H + PAD * 2);
+    const on = (x, y, r) => x > cx + v.x - r && x < cx + v.x + v.w + r && y > cy + v.y - r && y < cy + v.y + v.h + r * 1.6; s.hazards.forEach((h, i) => { if (on(h.x, h.y, h.r + 20)) { const z = h.r * 2 + 40; ctx.drawImage(FX.layer('thorn' + i + '_' + Math.round(h.r * 10), z, z, g => { g.translate(z / 2, z / 2); thorns(g, h.r); }, Math.min(v.k, 2)), h.x - z / 2, h.y - z / 2, z, z); } });
+    const cast = []; s.items.forEach((q, i) => { if (!q.got && on(q.x, q.y, 50)) cast.push([q.y + 12, () => { FX.shadow(ctx, q.x, q.y + 19, 15, 5, 0.35); ctx.save(); ctx.translate(q.x, q.y - 5 + Math.sin(t * 3 + q.bob) * 4); ctx.scale(1.2, 1.2); FX.glow(ctx, 0, 0, 36, HALO[q.kind], 0.8); find(ctx, q.kind, i % 3, t + i); ctx.restore(); }]); }); if (on(s.portal.x, s.portal.y, 130)) cast.push([s.portal.y + 10, () => { ctx.save(); ctx.translate(s.portal.x, s.portal.y); portal(ctx, t, s.portal.active, 'Salida'); ctx.restore(); }]);
+    for (let i = 0; i < 60; i++) { const x = (i * 197) % W, y = (i * 331) % H + 30; if (!on(x, y - 60, 130) || Math.hypot(x - s.portal.x, y - 40 - s.portal.y) < 130) continue; cast.push([y, () => { const behind = p.y < y && p.y > y - 180 && Math.abs(p.x - x) < 72 || s.items.some(q => !q.got && q.y < y && q.y > y - 170 && Math.abs(q.x - x) < 62), m = FX.mem(prev.items[0]), key = 'f' + i; m[key] = FX.lerp(m[key] === undefined ? 1 : m[key], behind ? 0.45 : 1, FX.ease(8)); ctx.save(); ctx.globalAlpha = m[key]; ctx.translate(x, y); ctx.transform(1, 0, Math.sin(t * 1.2 + i) * 0.012, 1, 0, 0); ctx.drawImage(FX.layer('tree' + s.zone + '_' + i % 12, 240, 260, g => tree(g, L, i % 12), Math.min(v.k, 2)), -120, -225, 240, 260); ctx.restore(); }]); }
+    const mem = FX.mem(p); if (mem.x !== undefined && Math.abs(p.x - mem.x) > 0.3) face = p.x > mem.x ? 1 : -1; mem.x = p.x; cast.push([p.y + 16, () => { ctx.save(); ctx.translate(p.x, p.y + 17); ctx.scale(face * 1.15, 1.15); coati(ctx, t, p.moving && s.phase === 'play'); ctx.restore(); if (p.speedMul < 1) say(ctx, '¡Ay!', p.x, p.y - 62, { size: 20, color: '#ffb0a0' }); else if (p.moving && !v.calm && Math.random() < 0.14) FX.emit({ kind: 'smoke', x: p.x - face * 14, y: p.y + 16, vx: -face * 20, vy: -8, life: 0.5, size: 5, grow: 14, color: '#fff2d0', alpha: 0.5 }); }]);
+    cast.sort((a, b) => a[0] - b[0]).forEach(c => c[1]()); FX.particles(ctx); ctx.restore(); const px = p.x - cx, py = p.y - cy, g = ctx.createRadialGradient(px, py, 140, px, py, 640); g.addColorStop(0, 'rgba(6,20,30,0)'); g.addColorStop(1, `rgba(6,20,30,${L.shade + 0.15})`); ctx.fillStyle = g; ctx.fillRect(v.x, v.y, v.w, v.h); motes(ctx, v, L.mote, cx, cy);
+  }
+  function motes(ctx, v, color, cx, cy) { for (let i = 0; i < 24; i++) { const x = v.x + ((FX.rnd(i) * v.w - cx + Math.sin(v.t * 0.6 + i) * 40) % v.w + v.w) % v.w, y = v.y + ((FX.rnd(i + 40) * v.h - cy + Math.cos(v.t * 0.5 + i * 2) * 30) % v.h + v.h) % v.h, a = 0.4 + Math.sin(v.t * 2.4 + i * 3) * 0.4; FX.glow(ctx, x, y, 13, color, a); ctx.globalAlpha = a; FX.disc(ctx, x, y, 2); ctx.fillStyle = color; ctx.fill(); ctx.globalAlpha = 1; } }
+
+  // ---------- screens ----------
+  function wrap(ctx, str, x, y, max, lh, o) { ctx.font = `700 ${o.size}px ${FONT}`; let line = ''; for (const w of str.split(' ')) { const q = line ? line + ' ' + w : w; if (ctx.measureText(q).width > max && line) { say(ctx, line, x, y, o); line = w; y += lh; } else line = q; } say(ctx, line, x, y, o); }
+  function hud(ctx, v, s) {
+    const l = v.x + 18, r = v.x + v.w - 18, y = v.y + 14, z = DATA.zones[s.zone]; FX.box(ctx, l, y, 270, 52, 16); FX.ink(ctx, 'rgba(20,40,36,.8)', 2.6, 'rgba(255,255,255,.45)'); say(ctx, z.name, l + 16, y + 18, { size: 18, align: 'left', width: 3, fit: 238 }); say(ctx, z.sub, l + 16, y + 38, { size: 13, align: 'left', width: 3, color: '#b4ecc0' }); say(ctx, String(s.score), r, y + 16, { size: 28, align: 'right', color: '#ffe27a' }); say(ctx, 'puntos', r, y + 42, { size: 13, align: 'right', width: 3 });
+    FX.bar(ctx, VW / 2 - 95, y + 8, 190, 18, Math.min(1, s.collected / z.need), ['#ffe27a', '#ff9a3a']); say(ctx, `${s.collected} / ${z.need}`, VW / 2, y + 18, { size: 15, width: 4 }); if (s.portal.active) { say(ctx, '¡Busca la salida!', VW / 2, y + 44, { size: 18, color: '#ffe27a' }); const a = Math.atan2(s.portal.y - s.p.y, s.portal.x - s.p.x); if (Math.hypot(s.portal.x - s.p.x, s.portal.y - s.p.y) > 320) { ctx.save(); ctx.translate(VW / 2 + Math.cos(a) * 190, VH / 2 + Math.sin(a) * 190); ctx.rotate(a); const k = 1 + Math.sin(v.t * 6) * 0.12; ctx.scale(k, k); FX.poly(ctx, [-14, -16, 20, 0, -14, 16, -5, 0]); FX.ink(ctx, '#ffd24a', 3, INK); ctx.restore(); } }
+    if (s.fact) { const k = DATA.kinds, kind = Object.keys(k).find(n => k[n] === s.fact), slide = (1 - FX.clamp((4 - s.factT) * 5, 0, 1)) * 140, b = v.y + v.h - 128 + slide; FX.box(ctx, VW / 2 - 290, b, 580, 106, 20); FX.ink(ctx, '#fff6dc', 5, HALO[kind]); ctx.save(); ctx.translate(VW / 2 - 236, b + 54); FX.glow(ctx, 0, 0, 56, HALO[kind], 0.7); ctx.scale(1.8, 1.8); find(ctx, kind, 0, v.t); ctx.restore(); const plain = { line: 'rgba(0,0,0,0)', width: 0.1, align: 'left' }; say(ctx, `¡${s.fact.name}!`, VW / 2 - 176, b + 26, { size: 22, color: '#1f7a4a', ...plain }); wrap(ctx, s.fact.fact, VW / 2 - 176, b + 54, 440, 22, { size: 17, color: '#3a3430', ...plain }); } else if (s.msgT > 0) say(ctx, s.msg, VW / 2, v.y + v.h - 46, { size: 24, color: '#ffe27a', fit: v.w - 40 });
+  }
+  function title(ctx, v) {
+    const t = v.t, L = ZONES[0]; ctx.drawImage(FX.layer('title', v.w, v.h, (g, w, h) => {
+      g.fillStyle = FX.fade(g, 0, 0, 0, h * 0.75, ['#1c7a6a', '#8ad48a', '#fff2b0']); g.fillRect(0, 0, w, h); FX.glow(g, w / 2, h * 0.5, 460, '#fff6b8', 0.9); g.globalAlpha = 0.16; g.fillStyle = '#fff'; for (let i = 0; i < 6; i++) { const x = w * (0.1 + i * 0.17); FX.poly(g, [x, -10, x + 60, -10, x - 120, h * 0.8, x - 250, h * 0.8]); g.fill(); } g.globalAlpha = 1; for (const [n, c, y, k] of [[9, '#6ab88a', 470, 1.5], [7, '#3c9668', 510, 2]]) { const tile = document.createElement('canvas'); tile.width = 480; tile.height = 520; const q = tile.getContext('2d'); for (let i = 0; i < n; i++) { q.setTransform(2, 0, 0, 2, 0, 0); q.clearRect(0, 0, 240, 260); tree(q, L, i + (k > 1.6 ? 1 : 0)); q.globalCompositeOperation = 'source-atop'; q.globalAlpha = k > 1.6 ? 0.55 : 0.78; q.fillStyle = c; q.fillRect(0, 0, 240, 260); q.globalAlpha = 1; q.globalCompositeOperation = 'source-over'; g.drawImage(tile, i * w / (n - 1) - 120 * k, h - 620 + y - 225 * k, 240 * k, 260 * k); } }
+      g.translate(0, h - 620); g.beginPath(); g.moveTo(-10, 700); g.lineTo(-10, 500); g.quadraticCurveTo(w / 2, 400, w + 10, 500); g.lineTo(w + 10, 700); g.closePath(); FX.ink(g, FX.fade(g, 0, 440, 0, 620, L.floor), 4, INK); g.beginPath(); g.moveTo(w / 2 - 260, 640); g.quadraticCurveTo(w / 2 - 60, 520, w / 2 - 40, 452); g.lineTo(w / 2 + 40, 452); g.quadraticCurveTo(w / 2 + 60, 520, w / 2 + 260, 640); g.closePath(); g.fillStyle = L.path; g.fill(); for (let i = 0; i < 16; i++) { const x = FX.rnd(i) * w; if (Math.abs(x - w / 2) > 250) fern(g, x, 520 + FX.rnd(i + 9) * 60, 1.4, L, FX.rnd(i + 3)); } for (const d of [0, 1]) for (let i = 0; i < 7; i++) frond(g, d * w, 620 - 20 * i, d ? Math.PI + 0.1 + i * 0.2 : -0.1 - i * 0.2, 230 - i * 14, 34, i % 2 ? L.leaf[0] : L.leaf[1]);
+    }), v.x, v.y, v.w, v.h); const at = (x, y, k, f) => { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); f(); ctx.restore(); }; at(430, 512, 3.5, () => coati(ctx, v.calm ? 0 : t * 0.5, true)); at(690, 360 + Math.sin(t * 2) * 6, 2.3, () => find(ctx, 'bird', 0, t)); at(180, 330 + Math.sin(t * 1.6) * 14, 2, () => butterfly(ctx, t)); at(250, 520, 1.8, () => fruit(ctx, 0)); at(690, 526, 1.8, () => fruit(ctx, 1)); at(770, 498, 1.9, () => mammal(ctx, 0)); motes(ctx, v, L.mote, 0, 0); FX.vignette(ctx, 0.45, '#04201c');
+    ctx.save(); ctx.translate(VW / 2, 104); ctx.rotate(-0.025); say(ctx, 'RINGTAIL', 0, -30, { size: 100, width: 24, color: FX.fade(ctx, 0, -72, 0, 12, ['#ffe9b0', '#ff9a3a']), line: '#4a2418' }); say(ctx, 'JUNGLE WALK', 0, 54, { size: 70, width: 20, color: FX.fade(ctx, 0, 22, 0, 86, ['#f0ffb0', '#4cc05a']), line: '#123c2c' }); ctx.restore(); say(ctx, 'Un paseo por la selva', VW / 2, 212, { size: 24 }); say(ctx, 'Press Enter to explore', VW / 2, 562, { size: 28, color: '#ffe27a', width: 7 }); say(ctx, 'Arrows or WASD to walk. Every find teaches a fact. Thorns slow you down.', VW / 2, 594, { size: 16, width: 4 });
+  }
+  function banner(ctx, v, s) { const win = s.phase === 'win'; ctx.fillStyle = 'rgba(6,30,28,.6)'; ctx.fillRect(v.x, v.y, v.w, v.h); FX.glow(ctx, VW / 2, 300, 380, '#ffe27a', 0.6); say(ctx, win ? '¡Felicidades!' : '¡Zona completa!', VW / 2, 140, { size: 72, width: 16, color: '#ffe27a' }); ctx.save(); ctx.translate(VW / 2 - 10, 388); ctx.scale(2.9, 2.9); coati(ctx, v.t, win); ctx.restore(); say(ctx, win ? 'Tito exploró toda la selva' : DATA.zones[s.zone].name, VW / 2, 438, { size: 24 }); say(ctx, `${s.score} puntos`, VW / 2, 480, { size: 32 }); if (win) say(ctx, 'Enter for title', VW / 2, 532, { size: 20, color: '#ffe27a' }); }
+  function draw(ctx, s) { const v = FX.begin(ctx, VW, VH); if (s.phase === 'title' || !s.p) { title(ctx, v); return; } play(ctx, v, s); if (s.phase === 'play') hud(ctx, v, s); else banner(ctx, v, s); }
   return { draw, VW, VH };
 })();
