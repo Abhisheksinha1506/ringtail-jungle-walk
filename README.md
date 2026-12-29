@@ -8,6 +8,9 @@ A gentle jungle walk for children: play a ring-tailed coati, collect fruit and m
 
 **Play it:** https://ringtail-jungle-walk.vercel.app
 
+
+![ringtail-jungle-walk Architecture](docs/architecture.svg)
+
 ## Features
 
 - Three themed jungle zones — the River Clearing, the Jaguar Den, and
